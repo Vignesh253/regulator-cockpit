@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+pydantic
+groq
+supabase
+langgraph
+jira
+fpdf2
+requests
+feedparser
+python-dotenv

@@ -1,0 +1,24 @@
+{
+  "enabled": true,
+  "interval_days": 1,
+  "regions": [
+    "US",
+    "EU"
+  ],
+  "products": [
+    {
+      "product_name": "Test Earbuds",
+      "category": "hardware",
+      "description": "Wireless Bluetooth test earbuds",
+      "data_types": [
+        "telemetry"
+      ]
+    }
+  ],
+  "search_live_web": false,
+  "auto_raise_jira": false,
+  "jira_raise_threshold": 7,
+  "jira_assignee_name": "Vignesh",
+  "jira_assignee_email": "vignesh45101@gmail.com",
+  "last_run": "2026-06-13T16:34:10.107032"
+}
