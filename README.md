@@ -56,16 +56,23 @@ Outputs: PDF Report (FPDF) · Jira Ticket (/api/jira/create) · Slack Alert · D
 
 ```text
 regulator-cockpit/
-├── backend_api.py          # FastAPI server, LangGraph StateGraph & tool integrations
+├── backend_api.py                  # FastAPI server, REST routes & scheduler
+├── agents/
+│   ├── langgraph_pipeline.py       # 6-agent LangGraph StateGraph orchestration
+│   └── guardrails.py               # Output validation & per-run rate limiters
+├── core/
+│   └── config.py                   # Env config, Supabase client, Groq key rotation & Tavily
+├── services/
+│   └── notifications.py            # PDF generation (FPDF), Jira tickets & Slack alerts
 ├── frontend/
-│   ├── index.html          # Cockpit dashboard UI
-│   ├── app.js              # Frontend state, charts & API client
-│   └── style.css           # Dashboard styling & responsive layout
-├── static/                 # Generated PDF compliance reports
-├── scheduler_config.json   # Scheduled monitoring configuration
-├── Dockerfile              # Docker container config (port 7860)
-├── requirements.txt        # Python dependencies
-├── .env.example            # Environment variable template
+│   ├── index.html                  # Cockpit dashboard UI
+│   ├── app.js                      # Frontend state, charts & API client
+│   └── style.css                   # Dashboard styling & responsive layout
+├── static/                         # Generated PDF compliance reports
+├── scheduler_config.json           # Scheduled monitoring configuration
+├── Dockerfile                      # Docker container config (port 7860)
+├── requirements.txt                # Python dependencies
+├── .env.example                    # Environment variable template
 └── README.md
 ```
 
