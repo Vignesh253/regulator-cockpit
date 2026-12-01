@@ -362,8 +362,21 @@ window.startScan = async function() {
     });
 
     if (!response.ok) {
-      const errData = await response.json();
-      throw new Error(errData.detail || 'Compliance scan failed.');
+      // The server may return a JSON error ({"detail": "..."}) or, if an
+      // unhandled exception slips past the backend's error handler, a plain
+      // text body. Read as text first and only parse as JSON if it looks
+      // like JSON, so we always surface a readable message instead of a
+      // JSON-parse error.
+      const rawText = await response.text();
+      let message = rawText;
+      try {
+        const errData = JSON.parse(rawText);
+        message = errData.detail || message;
+      } catch (_) {
+        // rawText wasn't JSON — fall back to it (or a generic message) as-is
+        message = rawText || `Compliance scan failed (HTTP ${response.status}).`;
+      }
+      throw new Error(message);
     }
 
     const data = await response.json();

@@ -8,13 +8,14 @@ import time
 import json
 import re
 import hashlib
+import traceback
 import requests
 import feedparser
 import asyncio
 from datetime import datetime
 from typing import TypedDict, List, Dict, Tuple, Optional
-from fastapi import FastAPI, HTTPException, Response
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi import FastAPI, HTTPException, Response, Request
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from pydantic import BaseModel
 from groq import Groq
 from supabase import create_client
@@ -34,6 +35,23 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
 app = FastAPI(title="RegulatorAI V2 Cockpit")
+
+# ════════════════════════════════════════════════════════════
+# Global exception handler — guarantees every 500 is JSON
+# ════════════════════════════════════════════════════════════
+# Without this, an unhandled exception anywhere in a route falls through to
+# Starlette's default handler, which returns a PLAIN TEXT "Internal Server
+# Error" body. The frontend always does `await response.json()` on error
+# responses, so that plain-text body causes a confusing secondary error
+# ("Unexpected token 'I' ... is not valid JSON") that hides the real cause.
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    print(f"🔥 Unhandled exception on {request.method} {request.url.path}:")
+    traceback.print_exc()
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"{type(exc).__name__}: {exc}"},
+    )
 
 # ════════════════════════════════════════════════════════════
 # Environment Keys Configuration (Loaded from .env or Render Dashboard)
@@ -68,33 +86,53 @@ supabase = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_KEY"])
 # Groq Key Rotation
 # ════════════════════════════════════════════════════════════
 AGENT_MODELS = {
-    "researcher": ("llama-3.3-70b-versatile", 0),
-    "analyst":    ("llama-3.3-70b-versatile", 2),
-    "impact":     ("llama-3.3-70b-versatile", 4),
-    "writer":     ("llama-3.3-70b-versatile", 1),
-    "conflict":   ("llama-3.3-70b-versatile", 3),
-    "resolver":   ("llama-3.3-70b-versatile", 5),
+    "researcher": ("openai/gpt-oss-120b", 0),
+    "analyst":    ("openai/gpt-oss-120b", 2),
+    "impact":     ("openai/gpt-oss-120b", 4),
+    "writer":     ("openai/gpt-oss-120b", 1),
+    "conflict":   ("openai/gpt-oss-120b", 3),
+    "resolver":   ("openai/gpt-oss-120b", 5),
 }
+
+# If the primary model 404s / is unavailable on a given Groq account, retry
+# the same request against this model before giving up.
+FALLBACK_MODEL = "qwen/qwen3.6-27b"
 
 def call_llm(agent: str, prompt: str, max_tokens: int = 800) -> str:
     model, key_idx = AGENT_MODELS[agent]
-    for attempt in range(len(GROQ_KEYS)):
-        try:
-            client = Groq(api_key=GROQ_KEYS[(key_idx + attempt) % len(GROQ_KEYS)])
-            resp = client.chat.completions.create(
-                model=model,
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=max_tokens,
-                temperature=0.2,
-            )
-            return resp.choices[0].message.content.strip()
-        except Exception as e:
-            if "rate_limit" in str(e).lower():
-                print(f"  ⚠️  Rate limit on {agent} — rotating key...")
-                time.sleep(3)
-            else:
-                raise e
-    raise Exception(f"All keys exhausted for: {agent}")
+    if not GROQ_KEYS:
+        raise Exception(
+            "No Groq API key configured. Set GROQ_API_KEY (or GROQ_KEY_1..GROQ_KEY_6) "
+            "in the environment / Space secrets."
+        )
+
+    models_to_try = [model, FALLBACK_MODEL]
+    last_error = None
+
+    for candidate_model in models_to_try:
+        for attempt in range(len(GROQ_KEYS)):
+            try:
+                client = Groq(api_key=GROQ_KEYS[(key_idx + attempt) % len(GROQ_KEYS)])
+                resp = client.chat.completions.create(
+                    model=candidate_model,
+                    messages=[{"role": "user", "content": prompt}],
+                    max_tokens=max_tokens,
+                    temperature=0.2,
+                )
+                return resp.choices[0].message.content.strip()
+            except Exception as e:
+                last_error = e
+                err_str = str(e).lower()
+                if "rate_limit" in err_str:
+                    print(f"  ⚠️  Rate limit on {agent} ({candidate_model}) — rotating key...")
+                    time.sleep(3)
+                elif "model_not_found" in err_str or "does not exist" in err_str or "404" in err_str:
+                    print(f"  ⚠️  Model {candidate_model} unavailable for {agent} — trying fallback...")
+                    break  # stop rotating keys for this model, move to next candidate model
+                else:
+                    raise e
+
+    raise Exception(f"All models/keys exhausted for: {agent} — last error: {last_error}")
 
 # ════════════════════════════════════════════════════════════
 # Product DB
@@ -1987,3 +2025,4 @@ if __name__ == "__main__":
     print("\n🚀 Starting RegulatorAI V2 Cockpit Web Server...")
     print("🌍 Open http://localhost:8000 in your browser to access the visual cockpit!")
     uvicorn.run("backend_api:app", host="0.0.0.0", port=8000, reload=True)
+    
