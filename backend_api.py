@@ -1047,15 +1047,15 @@ class SchedulerConfigInput(BaseModel):
 # ════════════════════════════════════════════════════════════
 @app.get("/", response_class=HTMLResponse)
 def get_index():
-    return FileResponse("index.html")
+    return FileResponse("frontend/index.html")
 
 @app.get("/style.css")
 def get_style():
-    return FileResponse("style.css", media_type="text/css")
+    return FileResponse("frontend/style.css", media_type="text/css")
 
 @app.get("/app.js")
 def get_app():
-    return FileResponse("app.js", media_type="application/javascript")
+    return FileResponse("frontend/app.js", media_type="application/javascript")
 
 @app.get("/static/{filename}")
 def get_pdf(filename: str):
