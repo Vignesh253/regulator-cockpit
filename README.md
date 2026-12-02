@@ -10,7 +10,8 @@ license: mit
 
 # RegulatorCockpit — Multi-Agent Regulatory & Compliance Intelligence
 
-**Live Deployment (Hugging Face Spaces):** https://huggingface.co/spaces/viki45101/RegulatorCockpit
+[![Python CI](https://github.com/Vignesh253/regulator-cockpit/actions/workflows/ci.yml/badge.svg)](https://github.com/Vignesh253/regulator-cockpit/actions/workflows/ci.yml)
+[![Live Space](https://img.shields.io/badge/Live_Demo-Hugging_Face_Spaces-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/spaces/viki45101/RegulatorCockpit)
 
 **RegulatorCockpit** is a full-stack AI regulatory monitoring and compliance intelligence platform powered by a **6-agent LangGraph `StateGraph` orchestration pipeline**, **FastAPI** backend, automated guardrails, and an interactive web cockpit.
 
@@ -18,37 +19,23 @@ license: mit
 
 ## Multi-Agent LangGraph Architecture
 
-The core analysis engine (`build_pipeline()` in `backend_api.py`) orchestrates 6 specialized agents sequentially over a shared `PipelineState`:
+The core analysis engine (`build_pipeline()` in `agents/langgraph_pipeline.py`) orchestrates 6 specialized agents sequentially over a shared `PipelineState`:
 
-```text
-Regulation Input
-   │
-   ▼
-[1. Researcher Agent]        ─► Extracts actionable compliance obligations & stores in Supabase
-   │
-   ▼
-[2. Analyst Agent]           ─► Interprets regulatory scope & compliance requirements
-   │
-   ▼
-[3. Impact Agent]            ─► Scores operational & product-level business impact
-   │
-   ▼
-[4. Conflict Detector Agent] ─► Identifies cross-jurisdictional or policy conflicts
-   │
-   ▼
-[5. Resolver Agent]          ─► Proposes conflict mitigation & resolution strategies
-   │
-   ▼
-[6. Writer Agent]            ─► Generates executive report, RISK_LEVEL & Jira ticket plan
-   │
-   ▼
-Outputs: PDF Report (FPDF) · Jira Ticket (/api/jira/create) · Slack Alert · Dashboard UI
+```mermaid
+flowchart LR
+    A["Regulation Input\n(Tavily / RSS / Mock)"] --> B["1. Researcher Agent\n(Extract Obligations)"]
+    B --> C["2. Analyst Agent\n(Scope & Rules)"]
+    C --> D["3. Impact Agent\n(Product Risk Score)"]
+    D --> E["4. Conflict Detector\n(Cross-Jurisdiction)"]
+    E --> F["5. Resolver Agent\n(Mitigation Plan)"]
+    F --> G["6. Writer Agent\n(Report & Severity)"]
+    G --> H["Outputs:\nPDF (FPDF) · Jira · Slack · Supabase"]
 ```
 
 ### Reliability & Guardrails
-- **Multi-Key & Model Fallback (`call_llm`):** Automatic API key rotation and fallback model switching per agent (`AGENT_MODELS`).
-- **Guardrails:** `guardrail_rate_limiter`, `guardrail_check_obligations`, and `guardrail_check_severity` validate agent outputs and prevent runaway loops.
-- **Automated Scheduling:** Background regulatory checks configured via `scheduler_config.json`.
+- **Multi-Key & Model Fallback (`call_llm` in `core/config.py`):** Automatic API key rotation and fallback model switching per agent (`AGENT_MODELS`).
+- **Guardrails (`agents/guardrails.py`):** `guardrail_rate_limiter`, `guardrail_check_obligations`, and `guardrail_check_severity` validate agent outputs and prevent runaway loops.
+- **Sample Generated Reports:** View pre-generated compliance PDFs in [`static/`](static/), e.g. [`compliance_report_EU_mock-cra.pdf`](static/compliance_report_EU_mock-cra.pdf).
 
 ---
 
